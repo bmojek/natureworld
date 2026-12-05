@@ -9,6 +9,7 @@ import { PostImage } from "@/app/components/ImageUploader/post-types";
 import PostVideoUploader from "@/app/components/ImageUploader/PostVideoUploader";
 import type { PostVideoFile } from "@/app/lib/post-video-upload";
 import { uploadPostVideosToR2, verifyPostVideoKeysInR2 } from "@/app/lib/upload-post-videos";
+import { createVideoThumbnail } from "@/app/lib/video-thumbnail";
 function slugify(text: string) {
   const map: Record<string, string> = {
     ą: "a",
@@ -62,9 +63,12 @@ export default function PostsForm() {
     const slug = slugify(title);
 
     try {
+      const coverImages = images.length === 0 && videos.length > 0
+        ? [{ id: crypto.randomUUID(), file: await createVideoThumbnail(videos[0].file), previewUrl: "" }]
+        : [];
       const uploadedVideos = await uploadPostVideosToR2(videos, setUploadProgress);
       const verifiedManualKeys = await verifyPostVideoKeysInR2(manualVideoKeys);
-      const uploaded = await uploadPostImagesToR2(images);
+      const uploaded = await uploadPostImagesToR2([...coverImages, ...images]);
 
       await addDoc(collection(db, "posts"), {
         title: title.trim(),
@@ -145,7 +149,10 @@ export default function PostsForm() {
 
       {/* IMAGES */}
 
-      <PostImageUploader slug={slugify(title)} onChange={setImages} />
+      <div className="space-y-2">
+        <p className="text-sm text-text-secondary">Pierwsze zdjęcie jest okładką wpisu. Jeśli dodajesz film z pliku i nie wybierzesz zdjęcia, miniatura zostanie utworzona automatycznie z jego pierwszej klatki. Przy filmie wskazanym nazwą z R2 dodaj zdjęcie ręcznie.</p>
+        <PostImageUploader slug={slugify(title)} onChange={setImages} />
+      </div>
 
       {/* PUBLISHED */}
 
