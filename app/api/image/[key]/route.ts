@@ -31,6 +31,14 @@ export async function GET(
       const value = response.headers.get(name);
       if (value) headers.set(name, value);
     }
+    const videoType = key.toLowerCase().endsWith(".mp4")
+      ? "video/mp4"
+      : key.toLowerCase().endsWith(".webm")
+        ? "video/webm"
+        : null;
+    if (videoType && (!headers.has("content-type") || headers.get("content-type") === "application/octet-stream")) {
+      headers.set("content-type", videoType);
+    }
 
     return new NextResponse(response.body, { status: response.status, headers });
   } catch (err) {

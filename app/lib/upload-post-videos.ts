@@ -65,3 +65,26 @@ export async function uploadPostVideosToR2(
 
   return data.uploads.map((upload) => upload.key);
 }
+
+export async function verifyPostVideoKeysInR2(keys: string[]): Promise<string[]> {
+  if (!keys.length) return [];
+  const user = auth.currentUser;
+  if (!user) throw new Error("An administrator session is required to verify videos.");
+
+  const response = await fetch("/api/admin/post-videos/verify", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${await user.getIdToken()}`,
+    },
+    body: JSON.stringify({ keys }),
+    cache: "no-store",
+  });
+  if (!response.ok) throw new Error("A video file could not be found in R2 or is unsupported.");
+
+  const data = await response.json() as { keys?: unknown };
+  if (!Array.isArray(data.keys) || data.keys.length !== keys.length || data.keys.some((key) => typeof key !== "string")) {
+    throw new Error("Invalid video verification response.");
+  }
+  return data.keys as string[];
+}

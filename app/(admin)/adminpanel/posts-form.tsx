@@ -8,7 +8,7 @@ import PostImageUploader from "@/app/components/ImageUploader/PostImageUploader"
 import { PostImage } from "@/app/components/ImageUploader/post-types";
 import PostVideoUploader from "@/app/components/ImageUploader/PostVideoUploader";
 import type { PostVideoFile } from "@/app/lib/post-video-upload";
-import { uploadPostVideosToR2 } from "@/app/lib/upload-post-videos";
+import { uploadPostVideosToR2, verifyPostVideoKeysInR2 } from "@/app/lib/upload-post-videos";
 function slugify(text: string) {
   const map: Record<string, string> = {
     ą: "a",
@@ -43,6 +43,7 @@ export default function PostsForm() {
 
   const [images, setImages] = useState<PostImage[]>([]);
   const [videos, setVideos] = useState<PostVideoFile[]>([]);
+  const [manualVideoKeys, setManualVideoKeys] = useState<string[]>([]);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
 
   const [published, setPublished] = useState(true);
@@ -62,6 +63,7 @@ export default function PostsForm() {
 
     try {
       const uploadedVideos = await uploadPostVideosToR2(videos, setUploadProgress);
+      const verifiedManualKeys = await verifyPostVideoKeysInR2(manualVideoKeys);
       const uploaded = await uploadPostImagesToR2(images);
 
       await addDoc(collection(db, "posts"), {
@@ -71,7 +73,7 @@ export default function PostsForm() {
         content,
         type,
         images: uploaded,
-        videos: uploadedVideos,
+        videos: [...uploadedVideos, ...verifiedManualKeys],
         isPublished: published,
         createdAt: serverTimestamp(),
         publishedAt: serverTimestamp(),
@@ -83,6 +85,7 @@ export default function PostsForm() {
       setImages([]);
       videos.forEach((video) => URL.revokeObjectURL(video.previewUrl));
       setVideos([]);
+      setManualVideoKeys([]);
 
       alert("Post dodany");
     } catch {
@@ -138,7 +141,7 @@ export default function PostsForm() {
         className="border p-3 w-full"
       />
 
-      <PostVideoUploader videos={videos} onChange={setVideos} />
+      <PostVideoUploader videos={videos} onChange={setVideos} manualKeys={manualVideoKeys} onManualKeysChange={setManualVideoKeys} />
 
       {/* IMAGES */}
 

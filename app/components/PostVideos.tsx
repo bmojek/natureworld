@@ -1,11 +1,13 @@
 import { parsePostVideoUrl } from "@/app/lib/post-videos";
+import { normalizeR2VideoKey } from "@/app/lib/post-video-upload";
 
 export default function PostVideos({ videos, title }: { videos: string[]; title: string }) {
   const sources = videos.flatMap((value) => {
     const external = parsePostVideoUrl(value);
     if (external) return [external];
-    if (/^post-video-[0-9a-f-]{36}\.(mp4|webm)$/i.test(value)) {
-      return [{ kind: "mp4" as const, src: `/api/image/${encodeURIComponent(value)}` }];
+    const r2Key = normalizeR2VideoKey(value);
+    if (r2Key) {
+      return [{ kind: "mp4" as const, src: `/api/image/${encodeURIComponent(r2Key)}` }];
     }
     return [];
   });
