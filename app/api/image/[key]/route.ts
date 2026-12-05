@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSignedImageUrl } from "@/app/lib/r2";
+import { getSignedObjectUrl } from "@/app/lib/r2";
 
 export async function GET(
   req: NextRequest,
@@ -12,18 +12,27 @@ export async function GET(
   }
 
   try {
-    const signedUrl = await getSignedImageUrl(key);
-    const response = await fetch(signedUrl);
-    const body = await response.arrayBuffer();
-
-    return new NextResponse(body, {
-      status: 200,
-      headers: {
-        "Content-Type":
-          response.headers.get("Content-Type") || "application/octet-stream",
-        "Cache-Control": "public, max-age=3600", // tu dodajesz cache
-      },
+    const signedUrl = await getSignedObjectUrl(key);
+    const range = req.headers.get("range");
+    const response = await fetch(signedUrl, {
+      ...(range ? { headers: { Range: range } } : {}),
+      cache: "no-store",
     });
+
+    if (response.status === 404) {
+      return NextResponse.json({ error: "File not found" }, { status: 404 });
+    }
+    if (![200, 206, 416].includes(response.status)) {
+      return NextResponse.json({ error: "Failed to fetch file" }, { status: 502 });
+    }
+
+    const headers = new Headers({ "Cache-Control": "public, max-age=3600" });
+    for (const name of ["content-type", "content-length", "content-range", "accept-ranges", "etag", "last-modified"]) {
+      const value = response.headers.get(name);
+      if (value) headers.set(name, value);
+    }
+
+    return new NextResponse(response.body, { status: response.status, headers });
   } catch (err) {
     console.error(err);
     return NextResponse.json(

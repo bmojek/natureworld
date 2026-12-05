@@ -6,6 +6,9 @@ import { db } from "@/app/lib/firebase";
 import { uploadPostImagesToR2 } from "@/app/lib/upload-post-images";
 import PostImageUploader from "@/app/components/ImageUploader/PostImageUploader";
 import { PostImage } from "@/app/components/ImageUploader/post-types";
+import PostVideoUploader from "@/app/components/ImageUploader/PostVideoUploader";
+import type { PostVideoFile } from "@/app/lib/post-video-upload";
+import { uploadPostVideosToR2 } from "@/app/lib/upload-post-videos";
 function slugify(text: string) {
   const map: Record<string, string> = {
     ą: "a",
@@ -39,13 +42,16 @@ export default function PostsForm() {
   const [type, setType] = useState<"news" | "article">("news");
 
   const [images, setImages] = useState<PostImage[]>([]);
+  const [videos, setVideos] = useState<PostVideoFile[]>([]);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
 
   const [published, setPublished] = useState(true);
 
   const [loading, setLoading] = useState(false);
 
   const submit = async () => {
-    if (!title) {
+    if (loading) return;
+    if (!title.trim()) {
       alert("Podaj tytuł");
       return;
     }
@@ -54,33 +60,37 @@ export default function PostsForm() {
 
     const slug = slugify(title);
 
-    const uploaded = await uploadPostImagesToR2(images);
+    try {
+      const uploadedVideos = await uploadPostVideosToR2(videos, setUploadProgress);
+      const uploaded = await uploadPostImagesToR2(images);
 
-    await addDoc(collection(db, "posts"), {
-      title,
-      slug,
+      await addDoc(collection(db, "posts"), {
+        title: title.trim(),
+        slug,
+        excerpt,
+        content,
+        type,
+        images: uploaded,
+        videos: uploadedVideos,
+        isPublished: published,
+        createdAt: serverTimestamp(),
+        publishedAt: serverTimestamp(),
+      });
 
-      excerpt,
-      content,
+      setTitle("");
+      setExcerpt("");
+      setContent("");
+      setImages([]);
+      videos.forEach((video) => URL.revokeObjectURL(video.previewUrl));
+      setVideos([]);
 
-      type,
-
-      images: uploaded,
-
-      isPublished: published,
-
-      createdAt: serverTimestamp(),
-      publishedAt: serverTimestamp(),
-    });
-
-    setLoading(false);
-
-    setTitle("");
-    setExcerpt("");
-    setContent("");
-    setImages([]);
-
-    alert("Post dodany");
+      alert("Post dodany");
+    } catch {
+      alert("Nie udało się zapisać posta. Sprawdź połączenie i spróbuj ponownie.");
+    } finally {
+      setUploadProgress(null);
+      setLoading(false);
+    }
   };
 
   return (
@@ -91,7 +101,7 @@ export default function PostsForm() {
 
       <select
         value={type}
-        onChange={(e) => setType(e.target.value as any)}
+        onChange={(e) => setType(e.target.value as "news" | "article")}
         className="border p-3"
       >
         <option value="news">Aktualność</option>
@@ -128,6 +138,8 @@ export default function PostsForm() {
         className="border p-3 w-full"
       />
 
+      <PostVideoUploader videos={videos} onChange={setVideos} />
+
       {/* IMAGES */}
 
       <PostImageUploader slug={slugify(title)} onChange={setImages} />
@@ -148,7 +160,7 @@ export default function PostsForm() {
         disabled={loading}
         className="bg-primary text-white px-6 py-3 rounded-xl"
       >
-        {loading ? "Zapisywanie..." : "Dodaj post"}
+        {loading ? uploadProgress === null ? "Zapisywanie..." : `Wysyłanie filmu: ${uploadProgress}%` : "Dodaj post"}
       </button>
     </section>
   );

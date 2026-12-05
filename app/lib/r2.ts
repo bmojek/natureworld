@@ -17,7 +17,7 @@ export const r2 = new S3Client({
     secretAccessKey: process.env.R2_SECRET_ACCESS_KEY!,
   },
 });
-export async function getSignedImageUrl(key: string) {
+export async function getSignedObjectUrl(key: string) {
   const command = new GetObjectCommand({
     Bucket: process.env.R2_BUCKET!,
     Key: key,

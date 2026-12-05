@@ -4,6 +4,7 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { ArrowLeft, ArrowRight, CalendarDays, Newspaper } from "lucide-react";
 import PostGallery from "@/app/components/Gallery/PostGallery";
+import PostVideos from "@/app/components/PostVideos";
 
 export const metadata: Metadata = {
   title: "Aktualności i inspiracje",
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/aktualnosci" },
 };
 
-type NewsPost = { id: string; title: string; slug: string; excerpt?: string; content?: string; images?: string[]; publishedAt?: number | string | { seconds?: number; _seconds?: number } };
+type NewsPost = { id: string; title: string; slug: string; excerpt?: string; content?: string; images?: string[]; videos?: string[]; publishedAt?: number | string | { seconds?: number; _seconds?: number } };
 
 async function getNews(): Promise<NewsPost[]> {
   const requestHeaders = await headers();
@@ -47,6 +48,7 @@ function PostContent({ post, featured = false }: { post: NewsPost; featured?: bo
   return <>
     {post.excerpt && <p className={featured ? "mt-4 text-base leading-7 text-[#405b48] md:text-lg" : "mt-3 text-sm leading-7 text-[#405b48]"}>{post.excerpt}</p>}
     {post.content && <div className="mt-5 whitespace-pre-line text-sm leading-7 text-gray-700 md:text-base md:leading-8">{post.content}</div>}
+    {post.videos?.length ? <PostVideos videos={post.videos} title={post.title} /> : null}
     {post.images && post.images.length > 1 && <div className="mt-7"><PostGallery images={post.images} /></div>}
   </>;
 }
